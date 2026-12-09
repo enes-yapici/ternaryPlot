@@ -1,46 +1,145 @@
-# Ternary Plot Generator
+# ternary-lle
 
-This project is designed to visualize specific datasets using ternary plots. The data is loaded from Excel files and plotted using matplotlib. It includes functions for loading and converting data (`yukle_ve_donustur`) and for creating ternary plots (`ternary_plot_olustur`).
+[![tests](https://github.com/enes-yapici/ternaryPlot/actions/workflows/tests.yml/badge.svg)](https://github.com/enes-yapici/ternaryPlot/actions/workflows/tests.yml)
 
-## Requirements
+A small command-line tool that draws the **liquid–liquid equilibrium (LLE)** phase diagram of a
+ternary system on a triangular plot, and measures how far laboratory measurements fall from the
+literature binodal curve.
 
-Before running the project, make sure the following libraries are installed:
+The bundled data set is the **acetic acid / water / butyl acetate** system, a classic
+solvent-extraction example: butyl acetate is used to extract acetic acid from aqueous solutions.
 
-- pandas
-- matplotlib
-- mpltern
+![Ternary LLE diagram of acetic acid, water and butyl acetate](figures/lle.png)
 
-You can install these libraries using pip:
+## Background
+
+- **Liquid–liquid equilibrium:** water and butyl acetate are only partially miscible. When they are
+  mixed, they split into two liquid phases: one rich in water, the other rich in ester. Acetic acid
+  dissolves in both phases, and above a certain acid content the mixture becomes a single phase.
+- **Binodal curve:** this curve separates the one-phase region from the two-phase region on the
+  ternary diagram. Any overall composition under the curve separates into two phases, and the
+  compositions of those two phases lie on the curve.
+- **Tie-lines:** a tie-line connects the two phase compositions that are in equilibrium with each
+  other. Its slope shows how the acid distributes between the water-rich and ester-rich phases.
+
+## Installation
+
+Requires Python 3.10 or newer.
 
 ```bash
-pip install pandas matplotlib mpltern
+git clone https://github.com/enes-yapici/ternaryPlot.git
+cd ternaryPlot
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt  # add -r requirements-dev.txt to run the tests
 ```
 
-# Usage
+## Usage
 
-The project contains two main functions: `yukle_ve_donustur` for loading and converting data, and `ternary_plot_olustur` for creating the ternary plots.
+```bash
+# Binodal curve + lab points, saved as PNG
+python -m ternary_lle --binodal data/veriler.xlsx --lab data/labveri.xlsx --out figures/lle.png
 
-1. **yukle_ve_donustur(file_path)**: This function loads data from the specified Excel file and converts it into a numpy array. It returns the transposed numpy array of the dataset.
+# Title with system name and temperature, vector output, also open a window
+python -m ternary_lle --binodal data/veriler.xlsx --lab data/labveri.xlsx \
+    --title "Acetic acid – Water – Butyl acetate" --temperature "25 °C" \
+    --out figures/lle.svg --show
 
-2. **ternary_plot_olustur(t, l, r, data_list, labels, titles)**: This function creates a ternary plot for the specified datasets. It takes the datasets, their labels, and titles as parameters.
-
-# Example Usage
-
-```python
-## Data location for the triangular grid
-t, l, r = get_triangular_grid()
-
-## Load and parse data
-data_np = yukle_ve_donustur("data.xlsx")
-lab_data_np = yukle_ve_donustur("lab_data.xlsx")
-
-## Create ternary plot
-data_list = [data_np, lab_data_np, data_np]  # Third dataset for curve
-labels = ['given data', 'lab data', 'curve for given data']
-titles = ['Acetic acid (W/W,%)', 'Water \n(W/W,%)', 'Butyl acetate \n(W/W,%)']
-ternary_plot_olustur(t, l, r, data_list, labels, titles)
+# Add tie-lines and use a higher resolution
+python -m ternary_lle --binodal data/veriler.xlsx --tielines my_tielines.csv \
+    --out figures/lle_tielines.png --dpi 300
 ```
 
-# Output
-![Figure_1](https://github.com/enes-yapici/ternaryPlot/assets/125216116/0df2f2aa-8ea2-430c-b661-0cdd603a9870)
+The `25 °C` above only shows the argument format; it is not the temperature of the bundled data.
 
+| Option | Description |
+| --- | --- |
+| `--binodal PATH` | Binodal compositions (required), `.xlsx` or `.csv` |
+| `--lab PATH` | Lab measurements to compare against the binodal |
+| `--tielines PATH` | Conjugate phase compositions (see below) |
+| `--out PATH` | Output file; the format follows the extension: `.png`, `.svg` or `.pdf` |
+| `--dpi N` | Resolution for raster output (default 200) |
+| `--show` | Open the figure in a window (in addition to, or instead of, `--out`) |
+| `--title TEXT` | System name used in the figure title |
+| `--temperature TEXT` | Temperature appended to the title, e.g. `"25 °C"` |
+| `--smoothing S` | Spline smoothing factor (`splprep`'s `s`); `0` passes through every point |
+
+When `--lab` is given, the deviation table is printed to the terminal:
+
+```
+Deviation of lab points from the binodal spline (mass %):
+#  Acetic acid lab  Water lab  Butyl acetate lab  Acetic acid curve  Water curve  Butyl acetate curve    dev
+-  ---------------  ---------  -----------------  -----------------  -----------  -------------------  -----
+1            31.75      15.90              52.35              30.97        16.65                52.38  1.078
+...
+RMSD = 1.039 wt%  (n = 5)
+```
+
+## Input formats
+
+All files are `.xlsx` (first sheet) or `.csv` files with **three composition columns**, in the
+order *top corner, left corner, right corner* of the triangle. The axis titles are taken from the
+column headers, and line breaks in the headers are removed.
+
+Values may be given as **mass percent** (each row sums to 100) or **mass fractions** (each row
+sums to 1). Each row is divided by its own sum and multiplied by 100, so both inputs end up on the
+same scale. If a row's sum is more than 1 % away from the expected total, the tool prints a
+warning before normalising it.
+
+**Binodal file:** the points must be **ordered along the curve**, from one end to the other.
+In the bundled file the curve runs from the ester-rich end to the water-rich end.
+
+```
+Acetic acid (W/W,%),Water (W/W,%),Butyl acetate (W/W,%)
+0.00,1.36,98.64
+10.40,4.97,84.64
+...
+```
+
+**Lab file:** same three columns, in any order of rows.
+
+**Tie-line file:** one row per phase, plus a `pair_id` column. The two rows that share a `pair_id`
+are the conjugate phases, and the tool draws a line between them. A blank template is in
+[`examples/tielines_template.csv`](examples/tielines_template.csv):
+
+```
+Acetic acid (W/W,%),Water (W/W,%),Butyl acetate (W/W,%),pair_id
+<water-rich phase>,1
+<ester-rich phase>,1
+```
+
+## How the deviation is computed
+
+1. The binodal points (mass %) are fitted with a parametric cubic B-spline
+   (`scipy.interpolate.splprep`). The spline is fitted in two coordinates, and the third is set to
+   `100 − c₁ − c₂`, so the curve stays on the composition triangle. With the default `s = 0`, the
+   spline passes through every literature point.
+2. For each lab point **p**, the curve is first sampled densely to find the nearest sample. The
+   curve parameter is then refined with a bounded 1-D minimisation (`scipy.optimize.minimize_scalar`)
+   to find the closest curve point **c**.
+3. The deviation is the Euclidean distance d = ‖**p** − **c**‖ in mass-percent space, so its unit
+   is wt%.
+4. The overall agreement is summarised as RMSD = √(Σ dᵢ² / n), which is also written on the plot.
+
+The distance is measured perpendicular to the curve. It does not depend on which component was
+titrated.
+
+## Project layout
+
+```
+ternary_lle/
+  io.py        reading Excel/CSV files and normalising to mass percent
+  analysis.py  binodal spline and point-to-curve deviation
+  plot.py      ternary diagram (mpltern)
+  cli.py       command-line interface
+data/          bundled literature binodal (veriler.xlsx) and lab data (labveri.xlsx)
+examples/      tie-line template
+figures/       generated figures
+tests/         pytest suite
+```
+
+Run the tests with `pytest`.
+
+## Data source
+
+Literature binodal data: TODO
