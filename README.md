@@ -174,9 +174,7 @@ an internet connection.
 
 ### Live app
 
-The web app runs on Streamlit Community Cloud at **<https://ternaryplot-xvdxbd5kn479z5g9khbzpr.streamlit.app>**. It redeploys automatically after
-every push to `main`. To host your own copy, fork the repository, create an app at
-[share.streamlit.io](https://share.streamlit.io) and select `streamlit_app.py` as the main file.
+Try it online: **<https://ternaryplot-xvdxbd5kn479z5g9khbzpr.streamlit.app>**
 
 ## How the deviation is computed
 
