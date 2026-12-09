@@ -143,3 +143,8 @@ Run the tests with `pytest`.
 ## Data source
 
 Literature binodal data: TODO
+
+## License
+
+The code is released under the [MIT License](LICENSE). The literature binodal data in
+`data/veriler.xlsx` comes from the source cited above and remains subject to that source's terms.
