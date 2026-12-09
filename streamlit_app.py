@@ -128,9 +128,10 @@ with st.expander("How the tie-lines are interpolated"):
     st.markdown(
         """
 For every measured tie-line, a line is drawn through its end in the left-corner-rich phase
-parallel to the right edge of the triangle, and a line through its other end parallel to the
-left edge. The intersections form the **conjugate curve**. Reversing the construction from any
-point on the binodal gives an interpolated tie-line.
+parallel to the base of the triangle (constant solute), and a line through its other end
+parallel to the left edge (constant right component). The intersections form the
+**conjugate curve**. Reversing the construction from any point on the binodal gives an
+interpolated tie-line.
 
 Interpolation is only as good as the measured tie-lines it is based on. Beyond them (dotted part of the
 conjugate curve, with a warning in the readout) the curve is extended linearly, which is less reliable, especially near the

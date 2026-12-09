@@ -132,20 +132,24 @@ The page has two modes:
 
 - **Conjugate-curve mode** is used when at least two measured tie-lines are given. Each
   measured tie-line gives one point of the conjugate curve. That point is where a line through
-  the left-rich end, parallel to the right edge, meets a line through the right-rich end,
-  parallel to the left edge. Reversing this construction from any point on the binodal gives an
-  interpolated tie-line. A line parallel to the right edge keeps the left component constant, and
-  a line parallel to the left edge keeps the right component constant. The conjugate curve is
-  therefore the mapping from the left-component content of one end to the right-component
-  content of the other. It is interpolated with a monotone PCHIP spline. Beyond the measured
-  tie-lines it is extended linearly; the extended part is drawn dotted, and the readout shows a
-  warning.
+  the left-rich end, parallel to the base, meets a line through the right-rich end, parallel to
+  the left edge. Reversing this construction from any point on the binodal gives an interpolated
+  tie-line. A line parallel to the base keeps the solute (top component) constant, and a line
+  parallel to the left edge keeps the right component constant. The conjugate curve is therefore
+  the mapping from the solute content of the left-rich end to the right-component content of the
+  right-rich end. It is interpolated with a monotone PCHIP spline. Beyond the measured tie-lines
+  it is extended linearly; the extended part is drawn dotted, and the readout shows a warning.
+  With this construction the conjugate curve usually lies inside the triangle. For acetic acid /
+  water / butyl acetate it runs close to the right edge (the water-free side), crossing it by up
+  to about 3 wt% where acetic acid strongly prefers the water-rich phase.
 - **Free mode** is used without measured tie-lines. Click one branch of the binodal, then the
   other. Such tie-lines are the user's own estimate, not a calculation.
 
 The conjugate-curve method interpolates between measured tie-lines; it cannot replace them. As a
 check, each interior tie-line of the bundled 298.15 K set was left out in turn and predicted from
-the others: the predicted solvent-rich end landed within 1.1–2.9 wt% of the measured one.
+the others. For three of the four, the predicted solvent-rich end landed within 1.1–1.3 wt% of
+the measured one. The one closest to the plait point was off by 6.0 wt%: there the curve is
+steep, so a small change in solute content moves the predicted end a long way.
 
 The calculation runs in Python (`ternary_lle/conjugate.py`). The page only looks up the
 precomputed tie-line nearest to the pointer. The page loads Plotly.js from its CDN, so it needs

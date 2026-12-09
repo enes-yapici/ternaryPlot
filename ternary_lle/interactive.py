@@ -139,7 +139,7 @@ def build_interactive_html(
         conj = fit_conjugate(measured)
         table = interpolate_tielines(branches, conj)
         ok = table.valid
-        cp = conj.points(table.left_end[ok, 1])
+        cp = conj.points(table.left_end[ok, 0])
         ext = table.extrapolated[ok]
         for sel, name, dash in [(~ext, "Conjugate curve", "solid"),
                                 (ext, "Conjugate curve (extrapolated)", "dot")]:
@@ -150,7 +150,6 @@ def build_interactive_html(
             traces.append({"type": "scatter", "mode": "lines", "x": xs, "y": ys, "name": name,
                            "hoverinfo": "skip", "connectgaps": False,
                            "line": {"color": "#e4572e", "width": 1.6, "dash": dash}})
-        # Show the top of the conjugate curve below the triangle; pan or zoom out for the rest.
         ymin = max(min(ymin, float(to_xy(cp)[:, 1].min()) - 4.0), -32.0)
         data.update(
             left=_r(table.left_end[ok], 2), right=_r(table.right_end[ok], 2),

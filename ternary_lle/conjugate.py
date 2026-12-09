@@ -1,17 +1,19 @@
 """Conjugate-curve interpolation of tie-lines.
 
-Graphical construction (e.g. Treybal, *Mass-Transfer Operations*): for each
-measured tie-line, draw a line through the end point rich in the *left*
-component parallel to the right edge of the triangle, and a line through the
-end point rich in the *right* component parallel to the left edge. Their
-intersections form the conjugate curve. Reversing the construction from any
-point on the left branch of the binodal gives an interpolated tie-line.
+Graphical construction (e.g. Treybal, *Mass-Transfer Operations*), in the
+variant whose conjugate curve lies inside the triangle: for each measured
+tie-line, draw a line through the end point rich in the *left* component
+parallel to the base of the triangle, and a line through the end point rich
+in the *right* component parallel to the left edge. Their intersections form
+the conjugate curve. Reversing the construction from any point on the left
+branch of the binodal gives an interpolated tie-line.
 
-A line parallel to the right edge keeps the left component constant, and a
-line parallel to the left edge keeps the right component constant. So the
-conjugate point of a tie-line with ends L and R has the composition
-``(100 - L[1] - R[2], L[1], R[2])``. The conjugate curve is therefore the
-mapping ``L[1] -> R[2]``, interpolated here with a monotone PCHIP spline and
+A line parallel to the base keeps the top component (the solute) constant,
+and a line parallel to the left edge keeps the right component constant. So
+the conjugate point of a tie-line with ends L and R has the composition
+``(L[0], 100 - L[0] - R[2], R[2])``. The conjugate curve is therefore the
+mapping ``L[0] -> R[2]`` (solute in the left-rich phase -> right component in
+the right-rich phase), interpolated here with a monotone PCHIP spline and
 extended linearly beyond the measured tie-lines.
 
 Composition columns are (top, left, right) = (solute, left solvent, right
@@ -28,7 +30,7 @@ from scipy.interpolate import PchipInterpolator
 
 from ternary_lle.analysis import BinodalSpline
 
-LEFT, RIGHT = 1, 2
+TOP, LEFT, RIGHT = 0, 1, 2
 
 
 @dataclass(frozen=True)
@@ -64,22 +66,22 @@ def orient_tielines(
 
 
 def conjugate_points(tielines: Sequence[tuple[np.ndarray, np.ndarray]]) -> np.ndarray:
-    """Conjugate-curve points of measured tie-lines (may lie outside the triangle)."""
-    pts = [(100.0 - l[LEFT] - r[RIGHT], l[LEFT], r[RIGHT]) for l, r in orient_tielines(tielines)]
+    """Conjugate-curve points of measured tie-lines."""
+    pts = [(l[TOP], 100.0 - l[TOP] - r[RIGHT], r[RIGHT]) for l, r in orient_tielines(tielines)]
     return np.array(pts, dtype=float).reshape(-1, 3)
 
 
 @dataclass(frozen=True)
 class ConjugateCurve:
-    """Maps the left-component content of a left-branch point to the
-    right-component content of its conjugate right-branch point."""
+    """Maps the solute content of a left-branch point to the right-component
+    content of its conjugate right-branch point."""
 
-    x: np.ndarray  # left-end left-component contents of measured tie-lines (sorted)
+    x: np.ndarray  # solute contents of the left ends of measured tie-lines (sorted)
     y: np.ndarray  # matching right-end right-component contents
 
-    def __call__(self, left_content: np.ndarray | float) -> np.ndarray:
+    def __call__(self, solute: np.ndarray | float) -> np.ndarray:
         """Evaluate the mapping: PCHIP inside the data, linear extension outside."""
-        x = np.atleast_1d(np.asarray(left_content, dtype=float))
+        x = np.atleast_1d(np.asarray(solute, dtype=float))
         if len(self.x) == 1:
             return np.full_like(x, self.y[0])
         if len(self.x) == 2:
@@ -91,15 +93,15 @@ class ConjugateCurve:
         out = np.where(x < self.x[0], self.y[0] + lo_slope * (x - self.x[0]), inside)
         return np.where(x > self.x[-1], self.y[-1] + hi_slope * (x - self.x[-1]), out)
 
-    def is_extrapolated(self, left_content: np.ndarray | float) -> np.ndarray:
+    def is_extrapolated(self, solute: np.ndarray | float) -> np.ndarray:
         """True where the mapping is outside the range of the measured tie-lines."""
-        x = np.atleast_1d(np.asarray(left_content, dtype=float))
+        x = np.atleast_1d(np.asarray(solute, dtype=float))
         return (x < self.x[0]) | (x > self.x[-1])
 
-    def points(self, left_content: np.ndarray) -> np.ndarray:
-        """Conjugate-curve compositions for the given left-component contents."""
-        y = self(left_content)
-        return np.column_stack([100.0 - left_content - y, left_content, y])
+    def points(self, solute: np.ndarray) -> np.ndarray:
+        """Conjugate-curve compositions for the given left-end solute contents."""
+        y = self(solute)
+        return np.column_stack([solute, 100.0 - solute - y, y])
 
 
 def fit_conjugate(tielines: Sequence[tuple[np.ndarray, np.ndarray]]) -> ConjugateCurve:
@@ -107,10 +109,10 @@ def fit_conjugate(tielines: Sequence[tuple[np.ndarray, np.ndarray]]) -> Conjugat
     cp = conjugate_points(tielines)
     if len(cp) < 2:
         raise ValueError("the conjugate curve needs at least two measured tie-lines")
-    order = np.argsort(cp[:, LEFT])
-    x, y = cp[order, LEFT], cp[order, RIGHT]
+    order = np.argsort(cp[:, TOP])
+    x, y = cp[order, TOP], cp[order, RIGHT]
     if np.any(np.diff(x) <= 0):
-        raise ValueError("two tie-lines have the same left-end composition")
+        raise ValueError("two tie-lines have the same solute content in the left-rich phase")
     return ConjugateCurve(x=x, y=y)
 
 
@@ -135,7 +137,7 @@ def interpolate_tielines(
     """Construct tie-lines from ``n`` evenly spaced left-branch points."""
     idx = np.linspace(0, len(branches.left) - 1, n).round().astype(int)
     left_end = branches.left[idx]
-    target = conjugate(left_end[:, LEFT])
+    target = conjugate(left_end[:, TOP])
 
     right = branches.right
     order = np.argsort(right[:, RIGHT])
@@ -147,4 +149,4 @@ def interpolate_tielines(
     )
     # The two ends must not cross: the right end must be poorer in the left component.
     valid &= right_end[:, LEFT] < left_end[:, LEFT]
-    return TielineTable(left_end, right_end, valid, conjugate.is_extrapolated(left_end[:, LEFT]))
+    return TielineTable(left_end, right_end, valid, conjugate.is_extrapolated(left_end[:, TOP]))
