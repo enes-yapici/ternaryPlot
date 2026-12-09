@@ -42,7 +42,7 @@ python -m ternary_lle --binodal data/veriler.xlsx --lab data/labveri.xlsx --out 
 
 # Title with system name and temperature, vector output, also open a window
 python -m ternary_lle --binodal data/veriler.xlsx --lab data/labveri.xlsx \
-    --title "Acetic acid – Water – Butyl acetate" --temperature "25 °C" \
+    --title "Acetic acid – Water – Butyl acetate" --temperature "298.15 K" \
     --out figures/lle.svg --show
 
 # Add tie-lines and use a higher resolution
@@ -50,7 +50,8 @@ python -m ternary_lle --binodal data/veriler.xlsx --tielines my_tielines.csv \
     --out figures/lle_tielines.png --dpi 300
 ```
 
-The `25 °C` above only shows the argument format; it is not the temperature of the bundled data.
+The bundled literature binodal was measured at 298.15 K (see [Data source](#data-source)). The lab
+data has no recorded temperature.
 
 | Option | Description |
 | --- | --- |
@@ -142,9 +143,19 @@ Run the tests with `pytest`.
 
 ## Data source
 
-Literature binodal data: TODO
+`data/veriler.xlsx` contains the solubility (binodal) curve at **298.15 K** from Table 3 of:
+
+> E. İnce and Ş. İsmail Kırbaşlar, "Liquid-liquid equilibria of the water-acetic acid-butyl acetate
+> system", *Brazilian Journal of Chemical Engineering*, vol. 19, no. 2, pp. 243–254, 2002.
+> doi:[10.1590/S0104-66322002000200004](https://doi.org/10.1590/S0104-66322002000200004)
+
+The values are in mass percent and are unchanged from the paper. Only the column order differs:
+the paper lists water, acetic acid, butyl acetate. The same table also reports the curve at
+303.15 K and 308.15 K, and Table 4 gives tie-line data.
+
+`data/labveri.xlsx` contains the author's own laboratory measurements.
 
 ## License
 
 The code is released under the [MIT License](LICENSE). The literature binodal data in
-`data/veriler.xlsx` comes from the source cited above and remains subject to that source's terms.
+`data/veriler.xlsx` comes from the publication cited above and remains subject to that source's terms.
