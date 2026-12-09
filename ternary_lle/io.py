@@ -5,6 +5,10 @@ from __future__ import annotations
 import re
 import warnings
 from pathlib import Path
+from typing import BinaryIO
+
+#: A file path, or an open binary file object with a ``name`` (e.g. an upload).
+Source = str | Path | BinaryIO
 
 import numpy as np
 import pandas as pd
@@ -21,16 +25,26 @@ def clean_column_name(name: object) -> str:
     return re.sub(r"\s+", " ", str(name)).strip()
 
 
-def read_table(path: str | Path) -> pd.DataFrame:
-    """Read the first sheet of an ``.xlsx``/``.xls`` file or a ``.csv`` file."""
-    path = Path(path)
-    suffix = path.suffix.lower()
+def source_name(src: Source) -> str:
+    """Human-readable name of a path or file object, for messages."""
+    return str(getattr(src, "name", src))
+
+
+def read_table(path: Source) -> pd.DataFrame:
+    """Read the first sheet of an ``.xlsx``/``.xls`` file or a ``.csv`` file.
+
+    ``path`` may also be a binary file object; its ``name`` gives the type.
+    """
+    name = source_name(path)
+    suffix = Path(name).suffix.lower()
+    if hasattr(path, "seek"):
+        path.seek(0)  # file objects may be read more than once (e.g. on app reruns)
     if suffix in {".xlsx", ".xlsm", ".xls"}:
         df = pd.read_excel(path)
     elif suffix == ".csv":
         df = pd.read_csv(path)
     else:
-        raise ValueError(f"Unsupported file type '{suffix}' for {path} (use .xlsx or .csv)")
+        raise ValueError(f"Unsupported file type '{suffix}' for {name} (use .xlsx or .csv)")
     df.columns = [clean_column_name(c) for c in df.columns]
     return df
 
@@ -77,20 +91,21 @@ def _composition_frame(df: pd.DataFrame, source: str) -> pd.DataFrame:
     return numeric.iloc[:, :3].dropna(how="all")
 
 
-def load_compositions(path: str | Path) -> tuple[np.ndarray, list[str]]:
+def load_compositions(path: Source) -> tuple[np.ndarray, list[str]]:
     """Load a 3-component composition table.
 
     Returns an ``(n, 3)`` array in mass percent (rows sum to 100) and the
     cleaned names of the three composition columns. The first three numeric
     columns (excluding ``pair_id``) are taken as the components.
     """
-    comp = _composition_frame(read_table(path), str(path))
+    name = source_name(path)
+    comp = _composition_frame(read_table(path), name)
     if comp.empty:
-        raise ValueError(f"{path}: no composition rows found")
-    return normalize_to_percent(comp.to_numpy(), source=str(path)), list(comp.columns)
+        raise ValueError(f"{name}: no composition rows found")
+    return normalize_to_percent(comp.to_numpy(), source=name), list(comp.columns)
 
 
-def load_tielines(path: str | Path) -> list[tuple[np.ndarray, np.ndarray]]:
+def load_tielines(path: Source) -> list[tuple[np.ndarray, np.ndarray]]:
     """Load conjugate phase compositions and return them as tie-line pairs.
 
     The file has one row per phase: three composition columns plus a
@@ -98,21 +113,22 @@ def load_tielines(path: str | Path) -> list[tuple[np.ndarray, np.ndarray]]:
     Each returned tuple holds the two end-point compositions in mass percent.
     Rows with empty compositions are skipped (as in the blank template).
     """
+    name = source_name(path)
     df = read_table(path)
     if PAIR_COLUMN not in df.columns:
-        raise ValueError(f"{path}: tie-line file needs a '{PAIR_COLUMN}' column")
-    comp = _composition_frame(df, str(path))
+        raise ValueError(f"{name}: tie-line file needs a '{PAIR_COLUMN}' column")
+    comp = _composition_frame(df, name)
     if comp.empty:
-        warnings.warn(f"{path}: no tie-line compositions filled in; skipping tie-lines",
+        warnings.warn(f"{name}: no tie-line compositions filled in; skipping tie-lines",
                       UserWarning, stacklevel=2)
         return []
-    values = normalize_to_percent(comp.to_numpy(), source=str(path))
+    values = normalize_to_percent(comp.to_numpy(), source=name)
     ids = df.loc[comp.index, PAIR_COLUMN].to_numpy()
 
     pairs: list[tuple[np.ndarray, np.ndarray]] = []
     for pid in pd.unique(ids):
         rows = values[ids == pid]
         if len(rows) != 2:
-            raise ValueError(f"{path}: pair_id {pid!r} has {len(rows)} rows, expected 2")
+            raise ValueError(f"{name}: pair_id {pid!r} has {len(rows)} rows, expected 2")
         pairs.append((rows[0], rows[1]))
     return pairs

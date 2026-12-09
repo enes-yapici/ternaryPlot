@@ -28,6 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--show", action="store_true", help="Also open the figure in a window")
     p.add_argument("--title", help="System name for the figure title")
     p.add_argument("--temperature", help='Temperature shown in the title, e.g. "25 °C"')
+    p.add_argument("--html", type=Path,
+                   help="Also write an interactive HTML page for placing tie-lines")
     p.add_argument("--smoothing", type=float, default=0.0,
                    help="Spline smoothing factor (splprep 's'); 0 = pass through every point")
     return p
@@ -53,8 +55,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return an exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.out is None and not args.show:
-        parser.error("nothing to do: give --out and/or --show")
+    if args.out is None and args.html is None and not args.show:
+        parser.error("nothing to do: give --out, --html and/or --show")
     if args.out is not None and args.out.suffix.lower() not in {".png", ".svg", ".pdf"}:
         parser.error("--out must end in .png, .svg or .pdf")
 
@@ -80,10 +82,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"RMSD = {rmsd_value:.3f} wt%  (n = {len(lab)})\n")
 
     tielines = load_tielines(args.tielines) if args.tielines else None
+    title = make_title(args.title, args.temperature)
+
+    if args.html:
+        from ternary_lle.interactive import build_interactive_html
+
+        args.html.parent.mkdir(parents=True, exist_ok=True)
+        args.html.write_text(
+            build_interactive_html(binodal, curve, names, tielines=tielines, lab=lab, title=title),
+            encoding="utf-8",
+        )
+        print(f"Saved interactive page to {args.html}")
+        if args.out is None and not args.show:
+            return 0
 
     fig = plot_ternary(
         binodal, names, curve=curve, lab=lab, tielines=tielines,
-        rmsd_value=rmsd_value, title=make_title(args.title, args.temperature),
+        rmsd_value=rmsd_value, title=title,
     )
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
