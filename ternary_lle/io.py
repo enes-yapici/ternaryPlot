@@ -69,6 +69,14 @@ def normalize_to_percent(
     return values / sums[:, None] * 100.0
 
 
+def _composition_frame(df: pd.DataFrame, source: str) -> pd.DataFrame:
+    """Return the first three numeric columns (excluding ``pair_id``), blank rows dropped."""
+    numeric = df.drop(columns=[PAIR_COLUMN], errors="ignore").select_dtypes("number")
+    if numeric.shape[1] < 3:
+        raise ValueError(f"{source}: need at least 3 numeric composition columns")
+    return numeric.iloc[:, :3].dropna(how="all")
+
+
 def load_compositions(path: str | Path) -> tuple[np.ndarray, list[str]]:
     """Load a 3-component composition table.
 
@@ -76,12 +84,10 @@ def load_compositions(path: str | Path) -> tuple[np.ndarray, list[str]]:
     cleaned names of the three composition columns. The first three numeric
     columns (excluding ``pair_id``) are taken as the components.
     """
-    df = read_table(path)
-    numeric = df.drop(columns=[PAIR_COLUMN], errors="ignore").select_dtypes("number")
-    if numeric.shape[1] < 3:
-        raise ValueError(f"{path}: need at least 3 numeric composition columns")
-    numeric = numeric.iloc[:, :3].dropna(how="all")
-    return normalize_to_percent(numeric.to_numpy(), source=str(path)), list(numeric.columns)
+    comp = _composition_frame(read_table(path), str(path))
+    if comp.empty:
+        raise ValueError(f"{path}: no composition rows found")
+    return normalize_to_percent(comp.to_numpy(), source=str(path)), list(comp.columns)
 
 
 def load_tielines(path: str | Path) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -90,16 +96,22 @@ def load_tielines(path: str | Path) -> list[tuple[np.ndarray, np.ndarray]]:
     The file has one row per phase: three composition columns plus a
     ``pair_id`` column; rows sharing a ``pair_id`` are conjugate phases.
     Each returned tuple holds the two end-point compositions in mass percent.
+    Rows with empty compositions are skipped (as in the blank template).
     """
     df = read_table(path)
     if PAIR_COLUMN not in df.columns:
         raise ValueError(f"{path}: tie-line file needs a '{PAIR_COLUMN}' column")
-    comps, _ = load_compositions(path)
+    comp = _composition_frame(df, str(path))
+    if comp.empty:
+        warnings.warn(f"{path}: no tie-line compositions filled in; skipping tie-lines",
+                      UserWarning, stacklevel=2)
+        return []
+    values = normalize_to_percent(comp.to_numpy(), source=str(path))
+    ids = df.loc[comp.index, PAIR_COLUMN].to_numpy()
+
     pairs: list[tuple[np.ndarray, np.ndarray]] = []
-    ids = df.loc[df.drop(columns=[PAIR_COLUMN]).select_dtypes("number").dropna(how="all").index,
-                 PAIR_COLUMN].to_numpy()
     for pid in pd.unique(ids):
-        rows = comps[ids == pid]
+        rows = values[ids == pid]
         if len(rows) != 2:
             raise ValueError(f"{path}: pair_id {pid!r} has {len(rows)} rows, expected 2")
         pairs.append((rows[0], rows[1]))
