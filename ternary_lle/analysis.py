@@ -48,22 +48,22 @@ def fit_binodal(points: np.ndarray, smoothing: float = 0.0, degree: int = 3) -> 
     return BinodalSpline(tck)
 
 
-def deviation_to_curve(
+def project_to_curve(
     points: np.ndarray, curve: BinodalSpline, n_samples: int = 2000
-) -> tuple[np.ndarray, np.ndarray]:
-    """Shortest Euclidean distance (mass-% units) from each point to the curve.
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Closest point on the curve to each point, in mass-% space.
 
     A dense sample of the curve gives a starting parameter, which is then
-    refined with a bounded 1-D minimisation. Returns ``(distances, nearest)``
-    where ``nearest`` is the ``(n, 3)`` array of closest curve compositions.
+    refined with a bounded 1-D minimisation. Returns ``(u, distances,
+    nearest)``: the curve parameters, the Euclidean distances (wt%) and the
+    ``(n, 3)`` closest curve compositions.
     """
     points = np.atleast_2d(np.asarray(points, dtype=float))
     u_grid = np.linspace(0.0, 1.0, n_samples)
     grid = curve(u_grid)
     step = u_grid[1] - u_grid[0]
 
-    distances = np.empty(len(points))
-    nearest = np.empty_like(points)
+    params = np.empty(len(points))
     for i, p in enumerate(points):
         j = int(np.argmin(np.linalg.norm(grid - p, axis=1)))
         lo, hi = max(0.0, u_grid[j] - step), min(1.0, u_grid[j] + step)
@@ -73,8 +73,20 @@ def deviation_to_curve(
             method="bounded",
             options={"xatol": 1e-10},
         )
-        nearest[i] = curve(res.x)[0]
-        distances[i] = np.linalg.norm(nearest[i] - p)
+        params[i] = res.x
+    nearest = curve(params)
+    return params, np.linalg.norm(nearest - points, axis=1), nearest
+
+
+def deviation_to_curve(
+    points: np.ndarray, curve: BinodalSpline, n_samples: int = 2000
+) -> tuple[np.ndarray, np.ndarray]:
+    """Shortest Euclidean distance (mass-% units) from each point to the curve.
+
+    Returns ``(distances, nearest)`` where ``nearest`` is the ``(n, 3)``
+    array of closest curve compositions.
+    """
+    _, distances, nearest = project_to_curve(points, curve, n_samples)
     return distances, nearest
 
 

@@ -127,14 +127,19 @@ with col2:
 with st.expander("How the tie-lines are interpolated"):
     st.markdown(
         """
-For every measured tie-line, a line is drawn through its end in the left-corner-rich phase
-parallel to the base of the triangle (constant solute), and a line through its other end
-parallel to the left edge (constant right component). The intersections form the
-**conjugate curve**. Reversing the construction from any point on the binodal gives an
-interpolated tie-line.
+Measured tie-line ends are placed on the binodal. As tie-lines get shorter their ends approach
+each other; extrapolating that trend to zero length gives an **estimated plait point**. The
+tie-line through any binodal point is interpolated (monotone PCHIP) between the measured
+tie-lines and the plait point.
 
-Interpolation is only as good as the measured tie-lines it is based on. Beyond them (dotted part of the
-conjugate curve, with a warning in the readout) the curve is extended linearly, which is less reliable, especially near the
-plait point.
+The **conjugate curve** is drawn from these tie-lines: a line through the water-rich end parallel
+to the base (constant solute) meets a line through the other end parallel to the left edge
+(constant right component). It passes through the conjugate points of the measured tie-lines
+and meets the binodal at the plait point. While you hover, the dotted lines show this
+construction for the dashed tie-line.
+
+Interpolation is only as good as the measured tie-lines it is based on. Between the shortest
+measured tie-line and the plait point, and beyond the longest one, the curve is dotted and the
+readout shows a warning. The plait point is an extrapolation, not a measurement.
 """
     )

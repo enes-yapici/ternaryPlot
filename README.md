@@ -130,26 +130,37 @@ python -m ternary_lle --binodal data/veriler.xlsx --tielines data/tielines_298K.
 
 The page has two modes:
 
-- **Conjugate-curve mode** is used when at least two measured tie-lines are given. Each
-  measured tie-line gives one point of the conjugate curve. That point is where a line through
-  the left-rich end, parallel to the base, meets a line through the right-rich end, parallel to
-  the left edge. Reversing this construction from any point on the binodal gives an interpolated
-  tie-line. A line parallel to the base keeps the solute (top component) constant, and a line
-  parallel to the left edge keeps the right component constant. The conjugate curve is therefore
-  the mapping from the solute content of the left-rich end to the right-component content of the
-  right-rich end. It is interpolated with a monotone PCHIP spline. Beyond the measured tie-lines
-  it is extended linearly; the extended part is drawn dotted, and the readout shows a warning.
-  With this construction the conjugate curve usually lies inside the triangle. For acetic acid /
-  water / butyl acetate it runs close to the right edge (the water-free side), crossing it by up
-  to about 3 wt% where acetic acid strongly prefers the water-rich phase.
+- **Conjugate-curve mode** is used when at least two measured tie-lines are given.
+  1. The ends of each measured tie-line are projected onto the binodal spline, giving two
+     positions along the curve.
+  2. **Plait point:** as tie-lines get shorter, their ends approach each other. The midpoint of
+     each tie-line (measured along the binodal) is fitted against its half-length, quadratic for
+     four or more tie-lines, and the fit is evaluated at zero length. The result is shown as an
+     *estimated* plait point.
+  3. **Interpolation:** the position of the solvent-rich end is a monotone PCHIP function of the
+     position of the water-rich end. It runs through the measured tie-lines and the plait point,
+     where both ends coincide.
+  4. **Conjugate curve:** a line through the water-rich end parallel to the base (constant
+     solute) meets a line through the solvent-rich end parallel to the left edge (constant right
+     component). Their intersection is the conjugate point. Drawn along the interpolated
+     tie-lines, this curve passes through the conjugate points of the measured tie-lines and
+     meets the binodal at the plait point. While you hover, the dotted construction lines show
+     how the dashed tie-line is obtained from the curve.
+
+  Between the shortest measured tie-line and the plait point, and beyond the longest one, the
+  curve is drawn dotted and the readout shows a warning. For acetic acid / water / butyl acetate
+  the conjugate curve runs close to the right (water-free) edge and crosses it by up to about
+  3 wt%. This is because acetic acid prefers the water-rich phase.
 - **Free mode** is used without measured tie-lines. Click one branch of the binodal, then the
   other. Such tie-lines are the user's own estimate, not a calculation.
 
-The conjugate-curve method interpolates between measured tie-lines; it cannot replace them. As a
-check, each interior tie-line of the bundled 298.15 K set was left out in turn and predicted from
-the others. For three of the four, the predicted solvent-rich end landed within 1.1–1.3 wt% of
-the measured one. The one closest to the plait point was off by 6.0 wt%: there the curve is
-steep, so a small change in solute content moves the predicted end a long way.
+The method interpolates between measured tie-lines; it cannot replace them. As a check, each
+interior tie-line of the bundled 298.15 K set was left out in turn and predicted from the others.
+The predicted solvent-rich end landed 0.9, 1.3, 2.0 and 3.4 wt% from the measured one; the
+largest error is for the tie-line closest to the plait point. Over these runs the estimated
+plait point stayed between 37.5 and 38.9 wt% acetic acid. With all six tie-lines, the estimate
+is 38.6 / 32.6 / 28.8 wt% (acetic acid / water / butyl acetate). This is an extrapolation from
+the data, not a measured value.
 
 The calculation runs in Python (`ternary_lle/conjugate.py`). The page only looks up the
 precomputed tie-line nearest to the pointer. The page loads Plotly.js from its CDN, so it needs
@@ -187,7 +198,7 @@ titrated.
 ternary_lle/
   io.py        reading Excel/CSV files and normalising to mass percent
   analysis.py  binodal spline and point-to-curve deviation
-  conjugate.py conjugate-curve tie-line interpolation
+  conjugate.py tie-line interpolation, plait point, conjugate curve
   interactive.py  interactive HTML diagram (Plotly.js)
   plot.py      ternary diagram (mpltern)
   cli.py       command-line interface

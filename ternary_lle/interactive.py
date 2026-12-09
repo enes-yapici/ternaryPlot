@@ -8,7 +8,9 @@ loaded from its CDN.
 Two modes:
 
 * ``conjugate``: needs at least two measured tie-lines. Hovering anywhere
-  previews the tie-line interpolated through the nearest binodal point.
+  previews the tie-line interpolated through the nearest binodal point,
+  with its construction via the conjugate curve, which ends at the
+  estimated plait point.
 * ``free``: no measured tie-lines. The first click fixes one end on the
   binodal, the second click (on the other branch) completes the tie-line.
   Free tie-lines are the user's own estimate, not a calculation.
@@ -23,7 +25,8 @@ import numpy as np
 
 from ternary_lle.analysis import BinodalSpline
 from ternary_lle.conjugate import (
-    fit_conjugate,
+    conjugate_points,
+    fit_tieline_model,
     interpolate_tielines,
     orient_tielines,
     split_branches,
@@ -61,6 +64,14 @@ def _segments(pairs: Sequence[tuple[np.ndarray, np.ndarray]]) -> dict[str, list]
         xs += [*_r(xy[:, 0]), None]
         ys += [*_r(xy[:, 1]), None]
     return {"x": xs, "y": ys}
+
+
+def _grow(mask: np.ndarray) -> np.ndarray:
+    """Widen a boolean run by one sample on each side, so adjacent runs share an end point."""
+    out = mask.copy()
+    out[:-1] |= mask[1:]
+    out[1:] |= mask[:-1]
+    return out
 
 
 def _frame(names: Sequence[str]) -> tuple[list[dict], list[dict]]:
@@ -136,24 +147,32 @@ def build_interactive_html(
     data: dict = {"mode": mode, "names": names, "short": short}
     ymin = -6.0
     if mode == "conjugate":
-        conj = fit_conjugate(measured)
-        table = interpolate_tielines(branches, conj)
+        model = fit_tieline_model(curve, measured)
+        table = interpolate_tielines(model)
         ok = table.valid
-        cp = conj.points(table.left_end[ok, 0])
-        ext = table.extrapolated[ok]
-        for sel, name, dash in [(~ext, "Conjugate curve", "solid"),
-                                (ext, "Conjugate curve (extrapolated)", "dot")]:
-            # Break the line where the selection is not contiguous.
-            xy = to_xy(cp)
-            xs = [float(v) if s else None for v, s in zip(np.round(xy[:, 0], 3), sel)]
-            ys = [float(v) if s else None for v, s in zip(np.round(xy[:, 1], 3), sel)]
+        cp, cext = model.conjugate_curve()
+        xy = to_xy(cp)
+        for sel, name, dash in [(_grow(~cext), "Conjugate curve", "solid"),
+                                (_grow(cext), "Conjugate curve (extrapolated)", "dot")]:
+            # None breaks the line where the selection is not contiguous.
+            xs = [float(v) if k else None for v, k in zip(np.round(xy[:, 0], 3), sel)]
+            ys = [float(v) if k else None for v, k in zip(np.round(xy[:, 1], 3), sel)]
             traces.append({"type": "scatter", "mode": "lines", "x": xs, "y": ys, "name": name,
                            "hoverinfo": "skip", "connectgaps": False,
-                           "line": {"color": "#e4572e", "width": 1.6, "dash": dash}})
-        ymin = max(min(ymin, float(to_xy(cp)[:, 1].min()) - 4.0), -32.0)
+                           "line": {"color": "#e4572e", "width": 1.8, "dash": dash}})
+        traces.append({"type": "scatter", "mode": "markers", **_xy(conjugate_points(measured)),
+                       "name": "Conjugate points (measured)", "hoverinfo": "skip",
+                       "marker": {"color": "white", "size": 7, "symbol": "square",
+                                  "line": {"color": "#e4572e", "width": 1.5}}})
+        plait = model.plait_point
+        traces.append({"type": "scatter", "mode": "markers", **_xy(plait),
+                       "name": "Plait point (estimated)", "hoverinfo": "skip",
+                       "marker": {"color": "#e4572e", "size": 13, "symbol": "star",
+                                  "line": {"color": "black", "width": 1}}})
+        ymin = max(min(ymin, float(xy[:, 1].min()) - 4.0), -32.0)
         data.update(
             left=_r(table.left_end[ok], 2), right=_r(table.right_end[ok], 2),
-            extrapolated=ext.tolist(),
+            extrapolated=table.extrapolated[ok].tolist(), plait=_r(plait, 2),
         )
         hover = np.vstack([table.left_end[ok], table.right_end[ok]])
         idx = np.r_[np.arange(ok.sum()), np.arange(ok.sum())]
@@ -177,6 +196,9 @@ def build_interactive_html(
                    "hoverinfo": "skip", "line": {"color": "#1f77b4", "width": 2, "dash": "dash"},
                    "marker": {"color": "#1f77b4", "size": 7, "opacity": 0.6}, "opacity": 0.55})
     data["ghostTrace"] = len(traces) - 1
+    traces.append({"type": "scatter", "mode": "lines", "x": [], "y": [], "showlegend": False,
+                   "hoverinfo": "skip", "line": {"color": "#e4572e", "width": 1.2, "dash": "dot"}})
+    data["constructionTrace"] = len(traces) - 1
 
     shapes, annotations = _frame(short)
     layout = {
@@ -199,7 +221,8 @@ _TEMPLATE = r"""<!DOCTYPE html>
 <title>Interactive ternary LLE diagram</title>
 <script src="__PLOTLY__"></script>
 <style>
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #222; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #222;
+         background: #fff; }
   #wrap { display: flex; flex-wrap: wrap; gap: 12px; }
   #plot { flex: 1 1 560px; min-width: 360px; }
   #side { flex: 0 1 300px; font-size: 13px; padding: 6px 4px; }
@@ -258,8 +281,10 @@ function describe(a, b) {
 function setHint() {
   const h = document.getElementById("hint");
   if (D.mode === "conjugate") {
-    h.innerHTML = "Move the mouse over the diagram: the dashed line is the tie-line interpolated "
-      + "with the conjugate curve through the nearest binodal point. Click to add it."
+    h.innerHTML = "Move the mouse over the diagram: the dashed line is the tie-line through the "
+      + "nearest binodal point, and the dotted lines show its construction via the conjugate "
+      + "curve. Click to add it."
+      + `<br>Estimated plait point: ${S.join(" / ")} = ${fmt(D.plait)}`
       + "<br><span style='color:#b45309'>Orange text = outside the measured tie-lines (extrapolated).</span>";
   } else if (first === null) {
     h.innerHTML = "<b>Free mode</b> (no measured tie-lines): click a point on one branch of the "
@@ -271,9 +296,14 @@ function setHint() {
 }
 
 function ghost(a, b) {
-  const xs = [], ys = [];
+  const xs = [], ys = [], cx = [], cy = [];
   for (const c of [a, b]) if (c) { const p = xy(c); xs.push(p[0]); ys.push(p[1]); }
-  Plotly.restyle(el, {x: [xs], y: [ys]}, [D.ghostTrace]);
+  if (D.mode === "conjugate" && a && b) {
+    // Construction: a -> conjugate point (constant solute) -> b (constant right component).
+    const P = [a[0], 100 - a[0] - b[2], b[2]];
+    for (const c of [a, P, b]) { const p = xy(c); cx.push(p[0]); cy.push(p[1]); }
+  }
+  Plotly.restyle(el, {x: [xs, cx], y: [ys, cy]}, [D.ghostTrace, D.constructionTrace]);
 }
 
 function freeGhost(i) {
