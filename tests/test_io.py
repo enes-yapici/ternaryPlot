@@ -64,3 +64,17 @@ def test_tielines_pairs(tmp_path):
 def test_blank_tieline_template_is_skipped():
     with pytest.warns(UserWarning, match="no tie-line"):
         assert load_tielines("examples/tielines_template.csv") == []
+
+
+def test_template_headers_parse_as_three_components_plus_pair_id():
+    from ternary_lle.io import read_table
+
+    assert list(read_table("examples/tielines_template.csv").columns) == [
+        "Acetic acid (W/W,%)", "Water (W/W,%)", "Butyl acetate (W/W,%)", "pair_id",
+    ]
+
+
+def test_bundled_literature_tielines():
+    pairs = load_tielines("data/tielines_298K.csv")
+    assert len(pairs) == 6
+    np.testing.assert_allclose(pairs[0][0], [10.10, 88.00, 1.90])  # water-rich phase, tie-line 1

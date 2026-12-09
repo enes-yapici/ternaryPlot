@@ -37,21 +37,22 @@ pip install -r requirements.txt  # add -r requirements-dev.txt to run the tests
 ## Usage
 
 ```bash
-# Binodal curve + lab points, saved as PNG
-python -m ternary_lle --binodal data/veriler.xlsx --lab data/labveri.xlsx --out figures/lle.png
+# Binodal curve + literature tie-lines + lab points (the figure above)
+python -m ternary_lle --binodal data/veriler.xlsx --tielines data/tielines_298K.csv \
+    --lab data/labveri.xlsx --title "Acetic acid – Water – Butyl acetate" \
+    --temperature "298.15 K" --out figures/lle.png
 
-# Title with system name and temperature, vector output, also open a window
+# Binodal at another temperature, vector output, also open a window
+python -m ternary_lle --binodal data/binodal_308K.csv --temperature "308.15 K" \
+    --out figures/lle_308K.svg --show
+
+# Lab points only, higher resolution
 python -m ternary_lle --binodal data/veriler.xlsx --lab data/labveri.xlsx \
-    --title "Acetic acid – Water – Butyl acetate" --temperature "298.15 K" \
-    --out figures/lle.svg --show
-
-# Add tie-lines and use a higher resolution
-python -m ternary_lle --binodal data/veriler.xlsx --tielines my_tielines.csv \
-    --out figures/lle_tielines.png --dpi 300
+    --out figures/lle_lab.png --dpi 300
 ```
 
-The bundled literature binodal was measured at 298.15 K (see [Data source](#data-source)). The lab
-data has no recorded temperature.
+The literature data is described in [Data source](#data-source). The lab data has no recorded
+temperature.
 
 | Option | Description |
 | --- | --- |
@@ -91,7 +92,7 @@ warning before normalising it.
 In the bundled file the curve runs from the ester-rich end to the water-rich end.
 
 ```
-Acetic acid (W/W,%),Water (W/W,%),Butyl acetate (W/W,%)
+"Acetic acid (W/W,%)","Water (W/W,%)","Butyl acetate (W/W,%)"
 0.00,1.36,98.64
 10.40,4.97,84.64
 ...
@@ -101,10 +102,11 @@ Acetic acid (W/W,%),Water (W/W,%),Butyl acetate (W/W,%)
 
 **Tie-line file:** one row per phase, plus a `pair_id` column. The two rows that share a `pair_id`
 are the conjugate phases, and the tool draws a line between them. A blank template is in
-[`examples/tielines_template.csv`](examples/tielines_template.csv):
+[`examples/tielines_template.csv`](examples/tielines_template.csv), and a filled example is
+[`data/tielines_298K.csv`](data/tielines_298K.csv). Quote the headers, because they contain commas:
 
 ```
-Acetic acid (W/W,%),Water (W/W,%),Butyl acetate (W/W,%),pair_id
+"Acetic acid (W/W,%)","Water (W/W,%)","Butyl acetate (W/W,%)",pair_id
 <water-rich phase>,1
 <ester-rich phase>,1
 ```
@@ -133,7 +135,7 @@ ternary_lle/
   analysis.py  binodal spline and point-to-curve deviation
   plot.py      ternary diagram (mpltern)
   cli.py       command-line interface
-data/          bundled literature binodal (veriler.xlsx) and lab data (labveri.xlsx)
+data/          literature binodals and tie-lines, plus lab data (labveri.xlsx)
 examples/      tie-line template
 figures/       generated figures
 tests/         pytest suite
@@ -143,19 +145,32 @@ Run the tests with `pytest`.
 
 ## Data source
 
-`data/veriler.xlsx` contains the solubility (binodal) curve at **298.15 K** from Table 3 of:
+All literature data comes from:
 
 > E. İnce and Ş. İsmail Kırbaşlar, "Liquid-liquid equilibria of the water-acetic acid-butyl acetate
 > system", *Brazilian Journal of Chemical Engineering*, vol. 19, no. 2, pp. 243–254, 2002.
 > doi:[10.1590/S0104-66322002000200004](https://doi.org/10.1590/S0104-66322002000200004)
 
-The values are in mass percent and are unchanged from the paper. Only the column order differs:
-the paper lists water, acetic acid, butyl acetate. The same table also reports the curve at
-303.15 K and 308.15 K, and Table 4 gives tie-line data.
+| File | Content | From |
+| --- | --- | --- |
+| `data/veriler.xlsx` | Binodal (solubility) curve, 298.15 K | Table 3 |
+| `data/binodal_303K.csv` | Binodal curve, 303.15 K | Table 3 |
+| `data/binodal_308K.csv` | Binodal curve, 308.15 K | Table 3 |
+| `data/tielines_298K.csv` | 6 tie-lines, 298.15 K | Table 4 |
+
+The values are in mass percent and are unchanged from the paper. Two things differ from the
+printed tables. First, the columns are reordered to acetic acid, water, butyl acetate (the paper
+lists water first). Second, the binodal rows are sorted along the curve, from the ester-rich end to
+the water-rich end. Only the 298.15 K tie-lines are included: in the paper, the third tie-line block
+of Table 4 is also labelled 303.15 K, presumably meaning 308.15 K.
+
+The 298.15 K tie-line end points lie within 1.4 wt% of the 298.15 K binodal spline (RMSD 0.70 wt%),
+so the two tables are consistent with each other.
 
 `data/labveri.xlsx` contains the author's own laboratory measurements.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The literature binodal data in
-`data/veriler.xlsx` comes from the publication cited above and remains subject to that source's terms.
+The code is released under the [MIT License](LICENSE). The literature data in `data/` (all files
+except `labveri.xlsx`) comes from the publication cited above and remains subject to that source's
+terms.
