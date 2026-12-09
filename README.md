@@ -64,6 +64,7 @@ temperature.
 | `--show` | Open the figure in a window (in addition to, or instead of, `--out`) |
 | `--title TEXT` | System name used in the figure title |
 | `--temperature TEXT` | Temperature appended to the title, e.g. `"25 °C"` |
+| `--html PATH` | Write the interactive tie-line page (see below) as a standalone HTML file |
 | `--smoothing S` | Spline smoothing factor (`splprep`'s `s`); `0` passes through every point |
 
 When `--lab` is given, the deviation table is printed to the terminal:
@@ -111,6 +112,55 @@ are the conjugate phases, and the tool draws a line between them. A blank templa
 <ester-rich phase>,1
 ```
 
+## Interactive tie-line explorer
+
+![Interactive diagram with measured, interpolated and hovered tie-lines](figures/interactive.png)
+
+The interactive diagram lets you place tie-lines with the mouse. Move the pointer over the diagram
+to see a dashed "ghost" tie-line, then click to add it. The panel next to the diagram shows both
+phase compositions, the distribution coefficient of the solute,
+K = w(solute, right-rich phase) / w(solute, left-rich phase), and the selectivity. Placed tie-lines
+can be downloaded as a CSV file that `--tielines` accepts.
+
+```bash
+streamlit run streamlit_app.py                    # web app: example data or your own uploads
+python -m ternary_lle --binodal data/veriler.xlsx --tielines data/tielines_298K.csv \
+    --html figures/interactive.html               # same diagram as a standalone page
+```
+
+The page has two modes:
+
+- **Conjugate-curve mode** is used when at least two measured tie-lines are given. Each
+  measured tie-line gives one point of the conjugate curve. That point is where a line through
+  the left-rich end, parallel to the right edge, meets a line through the right-rich end,
+  parallel to the left edge. Reversing this construction from any point on the binodal gives an
+  interpolated tie-line. A line parallel to the right edge keeps the left component constant, and
+  a line parallel to the left edge keeps the right component constant. The conjugate curve is
+  therefore the mapping from the left-component content of one end to the right-component
+  content of the other. It is interpolated with a monotone PCHIP spline. Beyond the measured
+  tie-lines it is extended linearly; the extended part is drawn dotted, and the readout shows a
+  warning.
+- **Free mode** is used without measured tie-lines. Click one branch of the binodal, then the
+  other. Such tie-lines are the user's own estimate, not a calculation.
+
+The conjugate-curve method interpolates between measured tie-lines; it cannot replace them. As a
+check, each interior tie-line of the bundled 298.15 K set was left out in turn and predicted from
+the others: the predicted solvent-rich end landed within 1.1–2.9 wt% of the measured one.
+
+The calculation runs in Python (`ternary_lle/conjugate.py`). The page only looks up the
+precomputed tie-line nearest to the pointer. The page loads Plotly.js from its CDN, so it needs
+an internet connection.
+
+### Deploying on Streamlit Community Cloud
+
+1. Push the repository to GitHub.
+2. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and choose
+   **Create app**.
+3. Select this repository, branch `main` and main file `streamlit_app.py`, then **Deploy**.
+   The dependencies are installed from `requirements.txt`.
+
+Live demo: TODO
+
 ## How the deviation is computed
 
 1. The binodal points (mass %) are fitted with a parametric cubic B-spline
@@ -133,8 +183,11 @@ titrated.
 ternary_lle/
   io.py        reading Excel/CSV files and normalising to mass percent
   analysis.py  binodal spline and point-to-curve deviation
+  conjugate.py conjugate-curve tie-line interpolation
+  interactive.py  interactive HTML diagram (Plotly.js)
   plot.py      ternary diagram (mpltern)
   cli.py       command-line interface
+streamlit_app.py  web app
 data/          literature binodals and tie-lines, plus lab data (labveri.xlsx)
 examples/      tie-line template
 figures/       generated figures
