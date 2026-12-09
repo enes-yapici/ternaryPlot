@@ -2,9 +2,15 @@
 
 [![tests](https://github.com/enes-yapici/ternaryPlot/actions/workflows/tests.yml/badge.svg)](https://github.com/enes-yapici/ternaryPlot/actions/workflows/tests.yml)
 
-A small command-line tool that draws the **liquid–liquid equilibrium (LLE)** phase diagram of a
-ternary system on a triangular plot, and measures how far laboratory measurements fall from the
-literature binodal curve.
+A tool that draws the **liquid–liquid equilibrium (LLE)** phase diagram of a ternary system on a
+triangular plot, and measures how far laboratory measurements fall from the literature binodal
+curve. It produces two kinds of output:
+
+- **Static figures** (PNG, SVG or PDF) from the command line, for reports.
+- **An interactive diagram** for placing tie-lines with the mouse, in a web app or a
+  standalone HTML page.
+
+**Live demo: [ternaryplot-xvdxbd5kn479z5g9khbzpr.streamlit.app](https://ternaryplot-xvdxbd5kn479z5g9khbzpr.streamlit.app)**
 
 The bundled data set is the **acetic acid / water / butyl acetate** system, a classic
 solvent-extraction example: butyl acetate is used to extract acetic acid from aqueous solutions.
@@ -166,15 +172,11 @@ The calculation runs in Python (`ternary_lle/conjugate.py`). The page only looks
 precomputed tie-line nearest to the pointer. The page loads Plotly.js from its CDN, so it needs
 an internet connection.
 
-### Deploying on Streamlit Community Cloud
+### Live app
 
-1. Push the repository to GitHub.
-2. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and choose
-   **Create app**.
-3. Select this repository, branch `main` and main file `streamlit_app.py`, then **Deploy**.
-   The dependencies are installed from `requirements.txt`.
-
-Live demo: TODO
+The web app runs on Streamlit Community Cloud at **<https://ternaryplot-xvdxbd5kn479z5g9khbzpr.streamlit.app>**. It redeploys automatically after
+every push to `main`. To host your own copy, fork the repository, create an app at
+[share.streamlit.io](https://share.streamlit.io) and select `streamlit_app.py` as the main file.
 
 ## How the deviation is computed
 
